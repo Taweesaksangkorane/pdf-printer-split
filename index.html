@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แบ่ง PDF ตามเครื่องปริ้น</title>
+<style>
+  :root { --ink:#17272b; --muted:#52666b; --line:#cbd6d8; --bg:#e9eeef; --paper:#fff; --go:#006a78; --rest:#a34700; --done:#2c6b3f; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Leelawadee UI","Noto Sans Thai",Thonburi,sans-serif; }
+  main { max-width:1120px; margin:auto; padding:28px 16px 56px; }
+  h1 { font-size:1.6rem; margin:0 0 16px; }
+  .setup { background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:20px; }
+  #drop { display:block; border:2px dashed #8ba0a5; border-radius:6px; padding:26px 16px; text-align:center; cursor:pointer; overflow-wrap:anywhere; }
+  #drop:hover, #drop.over, #drop:focus-within { border-color:var(--go); background:#eef7f8; }
+  #drop input { position:absolute; opacity:0; width:1px; height:1px; }
+  .fields { display:flex; flex-wrap:wrap; gap:16px 24px; margin-top:18px; align-items:end; }
+  .fields label { font-size:.9rem; color:var(--muted); }
+  .fields input[type=number], .fields select { display:block; margin-top:4px; font:inherit; color:var(--ink); padding:7px 10px; border:1px solid #8ba0a5; border-radius:5px; background:#fff; }
+  .fields input[type=number] { width:110px; }
+  .private { color:var(--muted); font-size:.9rem; margin:14px 0 0; }
+  #error { color:#a51d1d; margin:14px 0 0; }
+  .bar { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; justify-content:space-between; margin:26px 0 12px; }
+  .bar p { margin:0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); gap:14px; }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:16px; display:flex; flex-direction:column; }
+  .card h2 { font-size:1.15rem; margin:0; }
+  .card .range { color:var(--muted); margin:0 0 10px; font-size:.92rem; }
+  .now { min-height:112px; padding:12px; border-radius:6px; background:#eef7f8; }
+  .now.rest { background:#fdf0e4; } .now.done { background:#e8f4eb; }
+  .now p { margin:0 0 10px; }
+  .clock { font-size:2rem; line-height:1.2; font-weight:700; color:var(--rest); font-variant-numeric:tabular-nums; }
+  .done strong { color:var(--done); }
+  button { font:inherit; font-weight:600; padding:7px 14px; border-radius:5px; border:1px solid var(--go); background:var(--go); color:#fff; cursor:pointer; }
+  button.plain { background:transparent; color:var(--go); }
+  button:hover { filter:brightness(.93); } button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:3px solid #e8a33d; outline-offset:2px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  ol { list-style:none; margin:12px 0 0; padding:0; max-height:220px; overflow:auto; }
+  li { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:5px 0; border-top:1px solid #e4eaeb; font-size:.92rem; font-variant-numeric:tabular-nums; }
+  li.past { color:var(--muted); } li.current { font-weight:700; }
+  li button { border:0; background:none; color:var(--go); padding:2px 4px; font-size:.88rem; text-decoration:underline; }
+  .help { margin-top:24px; padding-left:20px; color:#33484d; }
+  .help li { display:list-item; border:0; font-size:1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>แบ่ง PDF ตามเครื่องปริ้น</h1>
+  <section class="setup">
+    <label id="drop"><input type="file" id="file" accept="application/pdf,.pdf"><span id="dropText">ลากไฟล์ PDF มาวาง หรือคลิกเพื่อเลือกไฟล์</span></label>
+    <div class="fields">
+      <label>จำนวนเครื่อง<input type="number" id="printers" min="1" max="50" value="6"></label>
+      <label>แผ่นต่อรอบ<input type="number" id="perRound" min="1" max="500" value="10"></label>
+      <label>พัก (นาที)<input type="number" id="rest" min="0" max="120" value="6"></label>
+      <label>การพิมพ์<select id="duplex"><option value="1">หน้าเดียว</option><option value="2">สองหน้า (อัตโนมัติ)</option></select></label>
+    </div>
+    <p class="private">ไฟล์ PDF ประมวลผลในเบราว์เซอร์ของคุณ ไม่ถูกอัปโหลดขึ้นเซิร์ฟเวอร์</p>
+    <p id="error" role="alert" hidden></p>
+  </section>
+  <section id="result" hidden>
+    <div class="bar"><p id="summary"></p><button id="zip">ดาวน์โหลดทุกไฟล์ (ZIP)</button></div>
+    <div class="grid" id="grid"></div>
+    <ul class="help">
+      <li>ไฟล์ที่แบ่งแล้วเรียงจากหลังมาหน้าให้แล้ว อย่าเปิด “Reverse pages / พิมพ์ย้อนลำดับ” ในเครื่องปริ้นซ้ำ</li>
+      <li>เครื่องที่กระดาษออกมาหงายหน้า: วางรอบใหม่ทับบนรอบเก่า แล้วซ้อนกองเครื่อง 1 ไว้บนสุด ตามด้วย 2, 3 ไปจนเครื่องสุดท้าย</li>
+      <li>อย่าปิดหรือรีเฟรชหน้านี้ระหว่างปริ้น เพราะความคืบหน้าจะหาย</li>
+    </ul>
+  </section>
+</main>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/fflate.js"></script>
+<script src="plan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
